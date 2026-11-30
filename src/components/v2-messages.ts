@@ -6,6 +6,7 @@ const message = (ja: string, en: string, zh: string, ko: string, es: string): Re
 export const v2Messages: Record<string, Record<Language, string>> = {
   // Navigation: the data set is clinics (診療所), not hospitals.
   'nav.hospitals': message('クリニック一覧', 'Clinics', '诊所列表', '클리닉 목록', 'Clínicas'),
+  'footer.byArea': message('エリア別クリニック', 'Clinics by area', '按地区查找诊所', '지역별 클리닉', 'Clínicas por zona'),
   'footer.terms': message('利用規約', 'Terms of service', '服务条款', '이용약관', 'Condiciones de uso'),
   'footer.privacy': message('プライバシーポリシー', 'Privacy policy', '隐私政策', '개인정보 처리방침', 'Política de privacidad'),
   'common.call': message('電話する', 'Call', '拨打', '전화하기', 'Llamar'),

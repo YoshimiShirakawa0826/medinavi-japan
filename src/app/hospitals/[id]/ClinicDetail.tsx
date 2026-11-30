@@ -4,45 +4,32 @@ import { useLanguage } from '@/components/LanguageProvider';
 import { departments } from '@/types';
 import { MapPin, Phone, Clock, AlertTriangle, ArrowLeft, Info, ExternalLink, CheckCircle, Globe } from 'lucide-react';
 import Link from 'next/link';
-import { useParams, useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
-import { clinicMapUrl } from '@/lib/clinic-utils';
-import { useClinics } from '@/lib/use-clinics';
+import { useMemo, useSyncExternalStore } from 'react';
+import { clinicMapUrl, scheduledOpenStatus } from '@/lib/clinic-utils';
 import { ClinicAccessPanel } from '@/components/ClinicAccessPanel';
 import { ClinicCareGuide, JapaneseAddress } from '@/components/ClinicCareGuide';
 import { telephoneHref, internationalPhone, nabiiClinicUrl } from '@/lib/clinic-contact';
-import type { ClinicSummary } from '@/types';
+import type { Hospital } from '@/types';
 import { safeSearchReturn, weekendStatus } from '@/lib/search-state';
 
-function HospitalDetailContent({ summary }: { summary: ClinicSummary | null }) {
+const subscribeNever = () => () => {};
+const subscribeMinute = (onChange: () => void) => { const timer = setInterval(onChange, 60_000); return () => clearInterval(timer); };
+const minuteNow = () => Math.floor(Date.now() / 60_000);
+
+/**
+ * The full clinic record is rendered on the server, so search engines and slow
+ * connections get the complete page without downloading the 22 MB data set.
+ * Only time-dependent status and the "back" link are filled in on the client.
+ */
+export function ClinicDetail({ hospital: record }: { hospital: Hospital }) {
   const { language, t } = useLanguage();
-  const params = useParams();
-  const searchParams = useSearchParams();
-  const returnTo = safeSearchReturn(searchParams.get('returnTo'));
-  const { hospitals, loading, error } = useClinics();
-  const hospital = hospitals.find(h => h.id === params.id);
-
-  if (loading) {
-    return summary ? <SummaryView summary={summary} /> : <div className="max-w-3xl mx-auto px-4 py-16 text-center text-slate-500 font-semibold">{t('clinic.loading')}</div>;
-  }
-
-  if (error) {
-    return <div role="alert" className="max-w-xl mx-auto p-8 space-y-4 text-center">
-      <p>{t('clinic.fetchError')}</p>
-      <button onClick={() => window.location.reload()} className="rounded-xl bg-brand-600 px-5 py-3 font-bold text-white">{t('clinic.retry')}</button>
-    </div>;
-  }
-
-  if (!hospital) {
-    return (
-      <div className="max-w-3xl mx-auto px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold mb-4">{t('clinic.notFound')}</h1>
-        <Link href={returnTo} className="text-brand-600 hover:underline">
-          {t('list.back')}
-        </Link>
-      </div>
-    );
-  }
+  const search = useSyncExternalStore(subscribeNever, () => window.location.search, () => '');
+  const returnTo = safeSearchReturn(new URLSearchParams(search).get('returnTo'));
+  const minute = useSyncExternalStore(subscribeMinute, minuteNow, () => null);
+  const hospital = useMemo(() => ({
+    ...record,
+    isOpenNow: minute === null ? null : scheduledOpenStatus(record, new Date(minute * 60_000)),
+  }), [record, minute]);
 
   const getDeptNames = (deptIds: string[]) => {
     return deptIds.length > 0
@@ -318,36 +305,4 @@ function HospitalDetailContent({ summary }: { summary: ClinicSummary | null }) {
       </div>
     </div>
   );
-}
-
-function SummaryView({ summary }: { summary: ClinicSummary }) {
-  const { language, t } = useLanguage();
-  const callHref = telephoneHref(summary.phone);
-  const primary = (language === 'ja' || language === 'zh') ? summary.ja.normalize('NFKC') || summary.en : summary.en || summary.ja;
-  const deptNames = summary.departments.map(id => departments.find(d => d.id === id)?.name[language] ?? id).join(', ');
-  return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
-      <div className="bg-white rounded-3xl border border-slate-200/60 p-6 sm:p-8 space-y-4">
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">{primary}</h1>
-        {primary !== summary.ja.normalize('NFKC') && <p lang="ja" className="text-base text-slate-600">{summary.ja.normalize('NFKC')}</p>}
-        {deptNames && <p className="font-semibold text-brand-700">{deptNames}</p>}
-        <p lang="ja" className="flex items-start gap-2 text-slate-700"><MapPin className="w-4 h-4 mt-1 shrink-0 text-slate-400" aria-hidden />{summary.address.normalize('NFKC')}</p>
-        {callHref && <p className="flex flex-wrap items-center gap-3">
-          <span className="font-bold text-slate-800">{summary.phone}</span>
-          <a href={callHref} className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white"><Phone className="w-3.5 h-3.5" aria-hidden />{t('btn.callNow')}</a>
-        </p>}
-        <p role="status" className="text-sm text-slate-500">{t('detail.loadingMore')}</p>
-      </div>
-    </div>
-  );
-}
-
-function DetailLoading({ summary }: { summary: ClinicSummary | null }) {
-  const { t } = useLanguage();
-  if (summary) return <SummaryView summary={summary} />;
-  return <p className="p-8 text-center">{t('clinic.loading')}</p>;
-}
-
-export function ClinicDetail({ summary }: { summary: ClinicSummary | null }) {
-  return <Suspense fallback={<DetailLoading summary={summary} />}><HospitalDetailContent summary={summary} /></Suspense>;
 }

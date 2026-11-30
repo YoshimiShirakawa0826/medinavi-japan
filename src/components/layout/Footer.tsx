@@ -18,6 +18,7 @@ export function Footer() {
         <div className="flex flex-col md:flex-row justify-between items-center gap-6 text-xs border-t border-slate-800/50 pt-8">
           <p className="font-medium">&copy; {new Date().getFullYear()} {t('app.name')}. All rights reserved.</p>
           <div className="flex gap-6">
+            <Link href="/clinics" className="font-medium hover:text-white underline-offset-4 hover:underline">{t('footer.byArea')}</Link>
             <Link href="/terms" className="font-medium hover:text-white underline-offset-4 hover:underline">{t('footer.terms')}</Link>
             <Link href="/privacy" className="font-medium hover:text-white underline-offset-4 hover:underline">{t('footer.privacy')}</Link>
           </div>

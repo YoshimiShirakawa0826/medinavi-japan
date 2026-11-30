@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Clinic detail pages read the full dataset on the server when first rendered.
+  outputFileTracingIncludes: {
+    "/hospitals/*": ["./public/data/clinics.json"],
+  },
 };
 
 export default nextConfig;
